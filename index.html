@@ -32,6 +32,10 @@
                 radial-gradient(circle at 10% 20%, rgba(5, 217, 232, 0.1) 0%, transparent 20%),
                 radial-gradient(circle at 90% 80%, rgba(255, 42, 109, 0.1) 0%, transparent 20%);
             touch-action: manipulation;
+            -webkit-user-select: none;
+            -moz-user-select: none;
+            -ms-user-select: none;
+            user-select: none;
         }
 
         .container {
@@ -103,8 +107,10 @@
 
         .tile {
             position: absolute;
-            width: 40px;
-            height: 40px;
+            width: 48px;
+            height: 48px;
+            min-width: 44px;
+            min-height: 44px;
             border-radius: 50%;
             display: flex;
             align-items: center;
@@ -114,15 +120,32 @@
             cursor: pointer;
             transition: all 0.2s;
             user-select: none;
+            -webkit-user-select: none;
+            -moz-user-select: none;
+            -ms-user-select: none;
             -webkit-tap-highlight-color: transparent;
             pointer-events: auto;
             color: #ffffff;
             text-shadow: 0 0 5px rgba(0,0,0,0.5);
+            touch-action: manipulation;
+            z-index: 10;
+        }
+
+        .tile:before {
+            content: '';
+            position: absolute;
+            top: -8px;
+            left: -8px;
+            right: -8px;
+            bottom: -8px;
+            border-radius: 50%;
+            z-index: -1;
         }
 
         .tile.active {
             transform: scale(1.2);
             box-shadow: 0 0 20px currentColor, 0 0 40px currentColor;
+            z-index: 20;
         }
 
         .tile.hidden-number {
@@ -240,7 +263,8 @@
             box-shadow: 0 0 8px var(--neon-pink);
             -webkit-tap-highlight-color: transparent;
             margin-top: 10px;
-            color: var(--neon-pink);
+            min-height: 44px;
+            min-width: 44px;
         }
 
         .game-over-button:hover {
@@ -260,6 +284,22 @@
             color: var(--neon-pink);
             font-size: 1.2rem;
             text-shadow: 0 0 5px var(--neon-pink);
+        }
+
+        /* Mobile optimizations */
+        @media (max-width: 480px) {
+            .tile {
+                width: 52px;
+                height: 52px;
+                font-size: 1.1rem;
+            }
+            
+            .tile:before {
+                top: -10px;
+                left: -10px;
+                right: -10px;
+                bottom: -10px;
+            }
         }
     </style>
 </head>
@@ -319,7 +359,6 @@
             const messageEl = document.getElementById('message');
             const levelDisplay = document.getElementById('levelDisplay');
             const levelNameEl = document.getElementById('levelName');
-            // const sequenceDisplay = document.getElementById('sequenceDisplay'); // Removed
             const scoreDisplay = document.getElementById('scoreDisplay');
             const livesDisplay = document.getElementById('livesDisplay');
             const highScoresTable = document.getElementById('highScoresTable');
@@ -424,49 +463,16 @@
 
                 const gameWidth = gameArea.clientWidth;
                 const gameHeight = gameArea.clientHeight;
-                const tileSize = 40;
-                const margin = 15;
-
+                const tileSize = window.innerWidth <= 480 ? 52 : 48;
+                const margin = 12;
+                
                 if (gameWidth <= 0 || gameHeight <= 0) {
                     requestAnimationFrame(() => createTiles(numbers));
                     return;
                 }
 
-                const positions = [];
-                const maxAttempts = 200;
-
-                for (let i = 0; i < numbers.length; i++) {
-                    let x, y;
-                    let overlapping;
-                    let attempts = 0;
-
-                    do {
-                        overlapping = false;
-                        x = margin + Math.random() * (gameWidth - 2 * margin - tileSize);
-                        y = margin + Math.random() * (gameHeight - 2 * margin - tileSize);
-
-                        x = Math.max(margin, Math.min(x, gameWidth - margin - tileSize));
-                        y = Math.max(margin, Math.min(y, gameHeight - margin - tileSize));
-
-                        for (const pos of positions) {
-                            const dx = pos.x - x;
-                            const dy = pos.y - y;
-                            const distance = Math.sqrt(dx * dx + dy * dy);
-                            if (distance < tileSize + 10) {
-                                overlapping = true;
-                                break;
-                            }
-                        }
-
-                        attempts++;
-                        if (attempts >= maxAttempts) {
-                            console.warn("Could not find ideal non-overlapping position for tile after many attempts.");
-                            overlapping = false;
-                        }
-                    } while (overlapping);
-
-                    positions.push({ x, y });
-                }
+                // Generate positions using a simple grid-based approach
+                const positions = generatePositions(numbers.length, gameWidth, gameHeight, tileSize, margin);
 
                 numbers.forEach((num, i) => {
                     const tile = document.createElement('div');
@@ -478,6 +484,7 @@
                     tile.tabIndex = 0;
                     tile.setAttribute('role', 'button');
                     tile.setAttribute('aria-label', `Number ${num}`);
+                    tile.dataset.number = num.toString();
 
                     const colors = [
                         { color: 'var(--neon-pink)', bg: 'rgba(255, 42, 109, 0.6)' },
@@ -498,8 +505,13 @@
                         position: positions[i]
                     });
 
-                    tile.addEventListener('click', handleTileClick);
-                    tile.addEventListener('touchstart', handleTileClick, { passive: true });
+                    // Use touchstart for mobile, click for desktop
+                    if ('ontouchstart' in window) {
+                        tile.addEventListener('touchstart', handleTileTouch, { passive: false });
+                    } else {
+                        tile.addEventListener('click', handleTileClick);
+                    }
+                    
                     tile.addEventListener('keydown', (e) => {
                         if (e.key === 'Enter' || e.key === ' ') {
                             e.preventDefault();
@@ -509,6 +521,135 @@
 
                     gameArea.appendChild(tile);
                 });
+            }
+
+            function generatePositions(count, gameWidth, gameHeight, tileSize, margin) {
+                const positions = [];
+                const spacing = tileSize + 6;
+                
+                // Calculate grid dimensions
+                const cols = Math.floor((gameWidth - 2 * margin) / spacing);
+                const rows = Math.floor((gameHeight - 2 * margin) / spacing);
+                
+                // Create grid positions
+                const gridPositions = [];
+                for (let row = 0; row < rows; row++) {
+                    for (let col = 0; col < cols; col++) {
+                        const baseX = margin + col * spacing;
+                        const baseY = margin + row * spacing;
+                        
+                        // Add some randomness within the grid cell
+                        const randomX = baseX + Math.random() * (spacing - tileSize);
+                        const randomY = baseY + Math.random() * (spacing - tileSize);
+                        
+                        // Ensure within bounds
+                        const x = Math.max(margin, Math.min(randomX, gameWidth - margin - tileSize));
+                        const y = Math.max(margin, Math.min(randomY, gameHeight - margin - tileSize));
+                        
+                        gridPositions.push({ x, y });
+                    }
+                }
+                
+                // Shuffle positions for randomness
+                for (let i = gridPositions.length - 1; i > 0; i--) {
+                    const j = Math.floor(Math.random() * (i + 1));
+                    [gridPositions[i], gridPositions[j]] = [gridPositions[j], gridPositions[i]];
+                }
+                
+                // Return the first 'count' positions
+                return gridPositions.slice(0, Math.min(count, gridPositions.length));
+            }
+
+            function handleTileTouch(e) {
+                e.preventDefault();
+                e.stopPropagation();
+                
+                if (!gameState.isPlaying || !gameState.canClick || gameState.showingSequence) {
+                    return;
+                }
+
+                const touchedElement = e.currentTarget;
+                const clickedNumber = parseInt(touchedElement.dataset.number);
+                
+                processTileInput(touchedElement, clickedNumber);
+            }
+
+            function handleTileClick(e) {
+                e.preventDefault();
+                e.stopPropagation();
+                
+                if (!gameState.isPlaying || !gameState.canClick || gameState.showingSequence) {
+                    return;
+                }
+
+                const clickedElement = e.currentTarget;
+                const clickedNumber = parseInt(clickedElement.dataset.number);
+                
+                processTileInput(clickedElement, clickedNumber);
+            }
+
+            function processTileInput(element, clickedNumber) {
+                const expectedNumberInSequence = gameState.currentSequence[gameState.playerSequence.length];
+
+                if (clickedNumber === expectedNumberInSequence) {
+                    gameState.playerSequence.push(clickedNumber);
+
+                    element.classList.remove('hidden-number');
+                    element.classList.add('active');
+                    element.tabIndex = -1;
+
+                    const timeout = setTimeout(() => {
+                        if (gameState.isPlaying) {
+                            element.classList.remove('active');
+                        }
+                    }, 400);
+                    gameTimeouts.push(timeout);
+
+                    if (gameState.playerSequence.length === gameState.currentSequence.length) {
+                        levelComplete();
+                    } else {
+                        const remaining = gameState.currentSequence.length - gameState.playerSequence.length;
+                        messageEl.textContent = `Good! ${remaining} more number${remaining > 1 ? 's' : ''} to go...`;
+                    }
+                } else {
+                    gameState.lives--;
+                    updateLivesDisplay();
+                    messageEl.textContent = `Wrong! Lives left: ${gameState.lives}`;
+
+                    element.classList.add('active');
+                    const timeout = setTimeout(() => {
+                        if (gameState.isPlaying) {
+                            element.classList.remove('active');
+                        }
+                    }, 500);
+                    gameTimeouts.push(timeout);
+
+                    if (gameState.lives <= 0) {
+                        gameOver(false);
+                    } else {
+                        // Restart sequence if wrong guess
+                        gameState.playerSequence = [];
+                        gameState.canClick = false;
+                        gameState.showingSequence = true;
+                        messageEl.textContent = `Try again! Watch carefully...`;
+                        clearInterval(gameState.timerInterval);
+                        gameState.timerInterval = null;
+
+                        // Remove 'hidden-number' from ALL tiles and add 'disabled' class
+                        gameState.tiles.forEach(tile => {
+                            tile.element.classList.remove('hidden-number');
+                            tile.element.classList.add('disabled');
+                            tile.element.tabIndex = -1;
+                        });
+
+                        const timeoutRetry = setTimeout(() => {
+                            if (gameState.isPlaying) {
+                                showSequence();
+                            }
+                        }, 1500);
+                        gameTimeouts.push(timeoutRetry);
+                    }
+                }
             }
 
             function startGame() {
@@ -583,7 +724,6 @@
                 gameState.showingSequence = true;
                 clearInterval(gameState.timerInterval);
                 gameState.timerInterval = null;
-
 
                 generateSequence();
                 createTiles(gameState.currentSequence);
@@ -663,7 +803,6 @@
                 }
             }
 
-
             function showSequence() {
                 if (!gameState.isPlaying || !gameState.showingSequence) return;
 
@@ -712,100 +851,6 @@
                 }
 
                 showNextNumber();
-            }
-
-            function handleTileClick(e) {
-                if (!gameState.isPlaying || !gameState.canClick || gameState.showingSequence) {
-                    return;
-                }
-
-                e.preventDefault();
-                e.stopPropagation();
-
-                const clickedTile = e.currentTarget;
-                const clickedNumber = parseInt(clickedTile.textContent);
-
-                const expectedNumberInSequence = gameState.currentSequence[gameState.playerSequence.length];
-
-                if (clickedNumber === expectedNumberInSequence) {
-                    gameState.playerSequence.push(clickedNumber);
-
-                    clickedTile.classList.remove('hidden-number');
-                    clickedTile.classList.add('active');
-                    clickedTile.tabIndex = -1;
-
-                    const timeout = setTimeout(() => {
-                        if (gameState.isPlaying) {
-                            clickedTile.classList.remove('active');
-                        }
-                    }, 400);
-                    gameTimeouts.push(timeout);
-
-                    if (gameState.playerSequence.length === gameState.currentSequence.length) {
-                        levelComplete();
-                    } else {
-                        const remaining = gameState.currentSequence.length - gameState.playerSequence.length;
-                        messageEl.textContent = `Good! ${remaining} more number${remaining > 1 ? 's' : ''} to go...`;
-                    }
-                } else {
-                    gameState.lives--;
-                    updateLivesDisplay();
-                    messageEl.textContent = `Wrong! Lives left: ${gameState.lives}`;
-
-                    clickedTile.classList.add('active');
-                    const timeout = setTimeout(() => {
-                        if (gameState.isPlaying) {
-                            clickedTile.classList.remove('active');
-                        }
-                    }, 500);
-                    gameTimeouts.push(timeout);
-
-                    if (gameState.lives <= 0) {
-                        gameOver(false);
-                    } else {
-                        gameState.lives--;
-                        updateLivesDisplay();
-                        messageEl.textContent = `Wrong! Lives left: ${gameState.lives}`;
-
-                        // Briefly highlight the incorrect tile (optional, but good feedback)
-                        clickedTile.classList.add('active');
-                        const timeout = setTimeout(() => {
-                            if (gameState.isPlaying) {
-                                clickedTile.classList.remove('active');
-                            }
-                        }, 500);
-                        gameTimeouts.push(timeout);
-
-                        if (gameState.lives <= 0) {
-                            gameOver(false); // Game over due to lives
-                        } else {
-                            // Restart sequence if wrong guess, but with current numbers still shown
-                            gameState.playerSequence = [];
-                            gameState.canClick = false;
-                            gameState.showingSequence = true; // Set to true to re-show sequence
-                            messageEl.textContent = `Try again! Watch carefully...`;
-                            clearInterval(gameState.timerInterval); // Pause timer again for re-showing sequence
-                            gameState.timerInterval = null;
-
-                            // **CHANGE STARTS HERE**
-                            // Remove 'hidden-number' from ALL tiles to unblur them for hinting
-                            // And add 'disabled' class to prevent clicks during hinting
-                            gameState.tiles.forEach(tile => {
-                                tile.element.classList.remove('hidden-number'); // Unblur all numbers for re-hinting
-                                tile.element.classList.add('disabled');        // Disable clicks during hinting
-                                tile.element.tabIndex = -1;
-                            });
-                            // **CHANGE ENDS HERE**
-
-                            const timeoutRetry = setTimeout(() => {
-                                if (gameState.isPlaying) {
-                                    showSequence(); // Re-show the sequence
-                                }
-                            }, 1500);
-                            gameTimeouts.push(timeoutRetry);
-                        }
-                    }
-                }
             }
 
             function levelComplete() {
