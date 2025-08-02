@@ -2,7 +2,8 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0"> <title>Neon Chimpanzee</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Neon Chimpanzee</title>
     <style>
         @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&display=swap');
 
@@ -115,14 +116,13 @@
             user-select: none;
             -webkit-tap-highlight-color: transparent;
             pointer-events: auto;
-            /* Improved contrast for numbers on tiles */
-            color: #ffffff; /* Ensure high contrast for numbers */
-            text-shadow: 0 0 5px rgba(0,0,0,0.5); /* Add subtle shadow for better readability */
+            color: #ffffff;
+            text-shadow: 0 0 5px rgba(0,0,0,0.5);
         }
 
         .tile.active {
             transform: scale(1.2);
-            box-shadow: 0 0 20px currentColor, 0 0 40px currentColor; /* Enhanced glow */
+            box-shadow: 0 0 20px currentColor, 0 0 40px currentColor;
         }
 
         .tile.hidden-number {
@@ -155,7 +155,6 @@
             color: var(--neon-yellow);
             margin-bottom: 2px;
             font-size: 0.7rem;
-            /* Ensure good contrast */
             text-shadow: 0 0 3px rgba(249, 240, 2, 0.5);
         }
 
@@ -173,7 +172,6 @@
             font-size: 0.9rem;
             text-shadow: 0 0 5px var(--neon-yellow);
             padding: 0 8px;
-            /* Added for screen readers */
             aria-live: polite;
         }
 
@@ -242,14 +240,26 @@
             box-shadow: 0 0 8px var(--neon-pink);
             -webkit-tap-highlight-color: transparent;
             margin-top: 10px;
-            /* Ensure good contrast */
-            color: var(--neon-pink); /* Original color */
+            color: var(--neon-pink);
         }
 
         .game-over-button:hover {
             background-color: var(--neon-pink);
             color: var(--dark-bg);
             box-shadow: 0 0 15px var(--neon-pink);
+        }
+
+        .lives-container {
+            display: flex;
+            justify-content: center;
+            gap: 5px;
+            margin-top: 5px;
+        }
+
+        .life-heart {
+            color: var(--neon-pink);
+            font-size: 1.2rem;
+            text-shadow: 0 0 5px var(--neon-pink);
         }
     </style>
 </head>
@@ -265,8 +275,12 @@
                 <div class="level-name" id="levelName">Human</div>
             </div>
             <div class="info-item">
-                <div class="info-label">Sequence</div>
-                <div class="info-value" id="sequenceDisplay">0</div>
+                <div class="info-label">Lives</div>
+                <div class="lives-container" id="livesDisplay">
+                    <span class="life-heart">❤️</span>
+                    <span class="life-heart">❤️</span>
+                    <span class="life-heart">❤️</span>
+                </div>
             </div>
             <div class="info-item">
                 <div class="info-label">Score</div>
@@ -279,7 +293,8 @@
             <div class="timer-text" id="timerText">30.0s</div>
         </div>
 
-        <div class="message" id="message" aria-live="polite">Get ready to start...</div> <div class="game-area" id="gameArea"></div>
+        <div class="message" id="message" aria-live="polite">Get ready to start...</div>
+        <div class="game-area" id="gameArea"></div>
         <div class="dashboard" id="dashboard">
             <div class="dashboard-title">HIGH SCORES</div>
             <table class="high-scores">
@@ -304,8 +319,9 @@
             const messageEl = document.getElementById('message');
             const levelDisplay = document.getElementById('levelDisplay');
             const levelNameEl = document.getElementById('levelName');
-            const sequenceDisplay = document.getElementById('sequenceDisplay');
+            // const sequenceDisplay = document.getElementById('sequenceDisplay'); // Removed
             const scoreDisplay = document.getElementById('scoreDisplay');
+            const livesDisplay = document.getElementById('livesDisplay');
             const highScoresTable = document.getElementById('highScoresTable');
             const dashboard = document.getElementById('dashboard');
             const timerBar = document.getElementById('timerBar');
@@ -319,8 +335,9 @@
                 currentSequence: [],
                 playerSequence: [],
                 score: 0,
+                lives: 3,
                 tiles: [],
-                highScores: [], // Will be loaded from localStorage
+                highScores: [],
                 timerInterval: null,
                 timeLeft: 30,
                 canClick: false,
@@ -331,33 +348,30 @@
             // Store timeouts to clear them if needed
             let gameTimeouts = [];
 
-            // Difficulty progression
+            // Difficulty progression - adjusted for new gameplay
             const difficultySettings = [
-                {   // Level 1-3: Easy
+                {
                     name: 'Human',
                     displayTime: 2000,
-                    tiles: 4,
+                    numTiles: 4,
                     scoreMultiplier: 1,
                     timePerLevel: 30
                 },
-                {   // Level 4-6: Medium
+                {
                     name: 'Smart',
                     displayTime: 1500,
-                    tiles: 6,
                     scoreMultiplier: 2,
                     timePerLevel: 25
                 },
-                {   // Level 7-9: Hard
+                {
                     name: 'Genius',
                     displayTime: 1000,
-                    tiles: 9,
                     scoreMultiplier: 3,
                     timePerLevel: 20
                 },
-                {   // Level 10+: Chimp
+                {
                     name: 'Chimp',
                     displayTime: 650,
-                    tiles: 9,
                     scoreMultiplier: 5,
                     timePerLevel: 15
                 }
@@ -370,13 +384,10 @@
                 if (gameState.gameInitialized) return;
                 gameState.gameInitialized = true;
 
-                // Load high scores from localStorage
                 loadHighScores();
 
-                // Set up new game button
                 newGameBtn.addEventListener('click', startNewGame);
 
-                // Auto-start the game after a short delay
                 const timeout = setTimeout(() => {
                     startGame();
                 }, 2000);
@@ -400,13 +411,14 @@
             }
 
             function getCurrentDifficultySettings() {
-                if (gameState.currentLevel >= 10) return difficultySettings[3]; // Chimp
-                if (gameState.currentLevel >= 7) return difficultySettings[2]; // Hard
-                if (gameState.currentLevel >= 4) return difficultySettings[1]; // Medium
-                return difficultySettings[0]; // Easy
+                if (gameState.currentLevel === 1) return difficultySettings[0];
+                if (gameState.currentLevel >= 9) return difficultySettings[3];
+                if (gameState.currentLevel === 8) return difficultySettings[2];
+                if (gameState.currentLevel >= 2) return difficultySettings[1];
+                return difficultySettings[0];
             }
 
-            function createTiles(count) {
+            function createTiles(numbers) {
                 gameState.tiles = [];
                 gameArea.innerHTML = '';
 
@@ -415,38 +427,32 @@
                 const tileSize = 40;
                 const margin = 15;
 
-                // Ensure we have valid dimensions
                 if (gameWidth <= 0 || gameHeight <= 0) {
-                    // Use requestAnimationFrame for smoother retries if gameArea isn't ready
-                    requestAnimationFrame(() => createTiles(count));
+                    requestAnimationFrame(() => createTiles(numbers));
                     return;
                 }
 
-                // Generate positions for tiles
                 const positions = [];
                 const maxAttempts = 200;
 
-                for (let i = 0; i < count; i++) {
+                for (let i = 0; i < numbers.length; i++) {
                     let x, y;
                     let overlapping;
                     let attempts = 0;
 
-                    // Try to find a non-overlapping position
                     do {
                         overlapping = false;
                         x = margin + Math.random() * (gameWidth - 2 * margin - tileSize);
                         y = margin + Math.random() * (gameHeight - 2 * margin - tileSize);
 
-                        // Ensure position is within bounds
                         x = Math.max(margin, Math.min(x, gameWidth - margin - tileSize));
                         y = Math.max(margin, Math.min(y, gameHeight - margin - tileSize));
 
-                        // Check for overlap with existing positions
                         for (const pos of positions) {
                             const dx = pos.x - x;
                             const dy = pos.y - y;
                             const distance = Math.sqrt(dx * dx + dy * dy);
-                            if (distance < tileSize + 10) { // Slightly increased minimum distance for clarity
+                            if (distance < tileSize + 10) {
                                 overlapping = true;
                                 break;
                             }
@@ -454,29 +460,25 @@
 
                         attempts++;
                         if (attempts >= maxAttempts) {
-                            // Force placement if we can't find a good spot, log a warning
                             console.warn("Could not find ideal non-overlapping position for tile after many attempts.");
-                            overlapping = false; // Allow placement even if overlapping slightly
+                            overlapping = false;
                         }
                     } while (overlapping);
 
                     positions.push({ x, y });
                 }
 
-                // Create tile elements
-                for (let i = 0; i < count; i++) {
+                numbers.forEach((num, i) => {
                     const tile = document.createElement('div');
                     tile.className = 'tile';
-                    tile.textContent = (i + 1).toString();
+                    tile.textContent = num.toString();
                     tile.style.left = `${positions[i].x}px`;
                     tile.style.top = `${positions[i].y}px`;
 
-                    // Add tabindex for keyboard accessibility
                     tile.tabIndex = 0;
-                    tile.setAttribute('role', 'button'); // Indicate it's a button for screen readers
-                    tile.setAttribute('aria-label', `Number ${i + 1}`);
+                    tile.setAttribute('role', 'button');
+                    tile.setAttribute('aria-label', `Number ${num}`);
 
-                    // Assign neon colors with solid backgrounds
                     const colors = [
                         { color: 'var(--neon-pink)', bg: 'rgba(255, 42, 109, 0.6)' },
                         { color: 'var(--neon-blue)', bg: 'rgba(5, 217, 232, 0.6)' },
@@ -486,53 +488,44 @@
                     ];
 
                     const colorInfo = colors[i % colors.length];
-                    // tile.style.color = 'white'; // Already set in CSS for better contrast
                     tile.style.border = `2px solid ${colorInfo.color}`;
                     tile.style.boxShadow = `0 0 12px ${colorInfo.color}`;
                     tile.style.backgroundColor = colorInfo.bg;
 
-                    // Store tile data
                     gameState.tiles.push({
                         element: tile,
-                        number: i + 1,
+                        number: num,
                         position: positions[i]
                     });
 
-                    // Add click/touch handler
                     tile.addEventListener('click', handleTileClick);
                     tile.addEventListener('touchstart', handleTileClick, { passive: true });
-                    // Add keyboard handler for Enter/Space
                     tile.addEventListener('keydown', (e) => {
                         if (e.key === 'Enter' || e.key === ' ') {
-                            e.preventDefault(); // Prevent default scroll behavior for space bar
+                            e.preventDefault();
                             handleTileClick(e);
                         }
                     });
 
                     gameArea.appendChild(tile);
-                }
+                });
             }
 
             function startGame() {
-                // Clear any existing game state
                 clearAllTimeouts();
 
                 gameState.isPlaying = true;
                 gameState.currentLevel = 1;
                 gameState.score = 0;
+                gameState.lives = 3;
                 gameState.currentSequence = [];
                 gameState.playerSequence = [];
                 gameState.canClick = false;
                 gameState.showingSequence = false;
 
-                // Get current difficulty settings
-                const difficulty = getCurrentDifficultySettings();
-                createTiles(difficulty.tiles);
-
                 updateDisplays();
                 messageEl.textContent = 'Get ready...';
 
-                // Start the first level after a short delay
                 const timeout = setTimeout(() => {
                     if (gameState.isPlaying) {
                         nextLevel();
@@ -541,7 +534,7 @@
                 gameTimeouts.push(timeout);
             }
 
-            function resetTimer() {
+            function startTimer() {
                 if (gameState.timerInterval) {
                     clearInterval(gameState.timerInterval);
                     gameState.timerInterval = null;
@@ -551,11 +544,8 @@
                 gameState.timeLeft = difficulty.timePerLevel;
                 updateTimerDisplay();
 
-                // Start countdown
                 gameState.timerInterval = setInterval(() => {
-                    if (!gameState.isPlaying) {
-                        clearInterval(gameState.timerInterval);
-                        gameState.timerInterval = null;
+                    if (!gameState.isPlaying || gameState.showingSequence) {
                         return;
                     }
 
@@ -565,7 +555,7 @@
                     if (gameState.timeLeft <= 0) {
                         clearInterval(gameState.timerInterval);
                         gameState.timerInterval = null;
-                        gameOver();
+                        gameOver(true);
                     }
                 }, 100);
             }
@@ -576,13 +566,12 @@
                 timerBar.style.width = `${percentage}%`;
                 timerText.textContent = `${Math.max(0, gameState.timeLeft).toFixed(1)}s`;
 
-                // Adjust color based on time remaining for better visual warning
                 if (gameState.timeLeft < 5) {
-                    timerBar.style.background = 'linear-gradient(90deg, #ff0000, #ff4444)'; /* Red for critical */
+                    timerBar.style.background = 'linear-gradient(90deg, #ff0000, #ff4444)';
                 } else if (gameState.timeLeft < 10) {
-                    timerBar.style.background = 'linear-gradient(90deg, var(--neon-yellow), var(--neon-pink))'; /* Yellow-pink for warning */
+                    timerBar.style.background = 'linear-gradient(90deg, var(--neon-yellow), var(--neon-pink))';
                 } else {
-                    timerBar.style.background = 'linear-gradient(90deg, var(--neon-pink), var(--neon-yellow))'; /* Default gradient */
+                    timerBar.style.background = 'linear-gradient(90deg, var(--neon-pink), var(--neon-yellow))';
                 }
             }
 
@@ -592,40 +581,88 @@
                 gameState.playerSequence = [];
                 gameState.canClick = false;
                 gameState.showingSequence = true;
+                clearInterval(gameState.timerInterval);
+                gameState.timerInterval = null;
 
-                // Reset timer for new level
-                resetTimer();
 
-                // Generate new sequence for this level
-                gameState.currentSequence = [];
-                const sequenceLength = Math.min(gameState.currentLevel + 2, gameState.tiles.length);
-
-                // Create a random sequence of unique numbers
-                const availableNumbers = Array.from({length: gameState.tiles.length}, (_, i) => i + 1);
-                for (let i = 0; i < sequenceLength; i++) {
-                    const randomIndex = Math.floor(Math.random() * availableNumbers.length);
-                    gameState.currentSequence.push(availableNumbers[randomIndex]);
-                    availableNumbers.splice(randomIndex, 1);
-                }
+                generateSequence();
+                createTiles(gameState.currentSequence);
 
                 updateDisplays();
                 messageEl.textContent = `Level ${gameState.currentLevel} - Watch carefully!`;
 
-                // Disable all tiles during sequence display
                 gameState.tiles.forEach(tile => {
                     tile.element.classList.add('disabled');
                     tile.element.classList.remove('hidden-number');
-                    tile.element.tabIndex = -1; // Make non-focusable during sequence display
+                    tile.element.tabIndex = -1;
                 });
 
-                // Show the sequence to the player
                 const timeout = setTimeout(() => {
-                    if (gameState.isPlaying && gameState.showingSequence) {
+                    if (gameState.isPlaying) {
                         showSequence();
                     }
                 }, 1000);
                 gameTimeouts.push(timeout);
             }
+
+            function generateSequence() {
+                gameState.currentSequence = [];
+                let sequenceLength;
+                let randomCount = 0;
+
+                if (gameState.currentLevel === 1) {
+                    sequenceLength = 4;
+                    gameState.currentSequence = [1, 2, 3, 4];
+                } else if (gameState.currentLevel >= 2 && gameState.currentLevel <= 7) {
+                    sequenceLength = Math.min(4 + gameState.currentLevel, 10);
+                    for (let i = 1; i <= sequenceLength; i++) {
+                        gameState.currentSequence.push(i);
+                    }
+                } else if (gameState.currentLevel === 8) {
+                    sequenceLength = 10;
+                    randomCount = 1;
+                    let sequentialPartLength = sequenceLength - randomCount;
+                    for (let i = 1; i <= sequentialPartLength; i++) {
+                        gameState.currentSequence.push(i);
+                    }
+                    let availableNumbers = [];
+                    for(let i = 1; i < 100; i++) {
+                        if (!gameState.currentSequence.includes(i)) {
+                            availableNumbers.push(i);
+                        }
+                    }
+                    const randomIndex = Math.floor(Math.random() * availableNumbers.length);
+                    gameState.currentSequence.push(availableNumbers[randomIndex]);
+                    gameState.currentSequence.sort((a,b) => a - b);
+                } else if (gameState.currentLevel >= 9) {
+                    sequenceLength = 10;
+                    randomCount = Math.min(2 + (gameState.currentLevel - 9), sequenceLength - 1);
+                    randomCount = Math.max(2, randomCount);
+
+                    let sequentialPartLength = sequenceLength - randomCount;
+                    for (let i = 1; i <= sequentialPartLength; i++) {
+                        gameState.currentSequence.push(i);
+                    }
+
+                    let addedRandom = 0;
+                    let attempts = 0;
+                    while (addedRandom < randomCount && attempts < 100) {
+                        const randomNumber = Math.floor(Math.random() * 99) + 1;
+                        if (!gameState.currentSequence.includes(randomNumber)) {
+                            gameState.currentSequence.push(randomNumber);
+                            addedRandom++;
+                        }
+                        attempts++;
+                    }
+                    gameState.currentSequence.sort((a,b) => a - b);
+                }
+
+                if (gameState.currentSequence.length === 0) {
+                     gameState.currentSequence = [1,2,3,4];
+                     sequenceLength = 4;
+                }
+            }
+
 
             function showSequence() {
                 if (!gameState.isPlaying || !gameState.showingSequence) return;
@@ -637,35 +674,29 @@
                     if (!gameState.isPlaying || !gameState.showingSequence) return;
 
                     if (index >= gameState.currentSequence.length) {
-                        // Sequence complete, hide numbers and enable player input
                         gameState.tiles.forEach(tile => {
                             tile.element.classList.add('hidden-number');
                             tile.element.classList.remove('disabled');
-                            tile.element.tabIndex = 0; // Make focusable for player input
+                            tile.element.tabIndex = 0;
                         });
 
                         gameState.canClick = true;
                         gameState.showingSequence = false;
-                        messageEl.textContent = `Your turn! Click 1 to ${gameState.currentSequence.length} in order`;
+                        messageEl.textContent = `Your turn! Click the numbers in order.`;
+                        startTimer();
                         return;
                     }
 
-                    const number = gameState.currentSequence[index];
-                    const tile = gameState.tiles.find(t => t.number === number);
+                    const numberToShow = gameState.currentSequence[index];
+                    const tile = gameState.tiles.find(t => t.number === numberToShow);
 
                     if (tile) {
-                        // Highlight the tile
                         tile.element.classList.add('active');
+                        messageEl.textContent = `Number ${numberToShow}`;
 
-                        // Announce the number for accessibility during sequence display
-                        messageEl.textContent = `Number ${number}`;
-
-                        // Remove highlight after display time
                         const timeout1 = setTimeout(() => {
                             if (gameState.isPlaying) {
                                 tile.element.classList.remove('active');
-
-                                // Show next number after a short pause
                                 const timeout2 = setTimeout(() => {
                                     if (gameState.isPlaying && gameState.showingSequence) {
                                         showNextNumber();
@@ -680,7 +711,6 @@
                     index++;
                 }
 
-                // Start showing the sequence
                 showNextNumber();
             }
 
@@ -689,37 +719,28 @@
                     return;
                 }
 
-                e.preventDefault(); // Prevent default action for click/keydown
-                e.stopPropagation(); // Stop event propagation
+                e.preventDefault();
+                e.stopPropagation();
 
-                const clickedTile = e.currentTarget; // Use currentTarget for event delegation
+                const clickedTile = e.currentTarget;
                 const clickedNumber = parseInt(clickedTile.textContent);
 
-                // Validate the clicked number
-                if (isNaN(clickedNumber) || clickedNumber < 1 || clickedNumber > gameState.tiles.length) {
-                    return;
-                }
+                const expectedNumberInSequence = gameState.currentSequence[gameState.playerSequence.length];
 
-                // Check if this is the next expected number in sequence
-                const expectedNumber = gameState.playerSequence.length + 1;
-
-                if (clickedNumber === expectedNumber) {
+                if (clickedNumber === expectedNumberInSequence) {
                     gameState.playerSequence.push(clickedNumber);
 
-                    // Temporarily show the number when clicked correctly
                     clickedTile.classList.remove('hidden-number');
                     clickedTile.classList.add('active');
-                    clickedTile.tabIndex = -1; // Make clicked tile non-focusable
+                    clickedTile.tabIndex = -1;
 
                     const timeout = setTimeout(() => {
                         if (gameState.isPlaying) {
                             clickedTile.classList.remove('active');
-                            // clickedTile.classList.add('hidden-number'); // Numbers remain visible once clicked correctly
                         }
                     }, 400);
                     gameTimeouts.push(timeout);
 
-                    // Check if the sequence is complete
                     if (gameState.playerSequence.length === gameState.currentSequence.length) {
                         levelComplete();
                     } else {
@@ -727,8 +748,63 @@
                         messageEl.textContent = `Good! ${remaining} more number${remaining > 1 ? 's' : ''} to go...`;
                     }
                 } else {
-                    // Wrong number clicked - game over
-                    gameOver();
+                    gameState.lives--;
+                    updateLivesDisplay();
+                    messageEl.textContent = `Wrong! Lives left: ${gameState.lives}`;
+
+                    clickedTile.classList.add('active');
+                    const timeout = setTimeout(() => {
+                        if (gameState.isPlaying) {
+                            clickedTile.classList.remove('active');
+                        }
+                    }, 500);
+                    gameTimeouts.push(timeout);
+
+                    if (gameState.lives <= 0) {
+                        gameOver(false);
+                    } else {
+                        gameState.lives--;
+                        updateLivesDisplay();
+                        messageEl.textContent = `Wrong! Lives left: ${gameState.lives}`;
+
+                        // Briefly highlight the incorrect tile (optional, but good feedback)
+                        clickedTile.classList.add('active');
+                        const timeout = setTimeout(() => {
+                            if (gameState.isPlaying) {
+                                clickedTile.classList.remove('active');
+                            }
+                        }, 500);
+                        gameTimeouts.push(timeout);
+
+                        if (gameState.lives <= 0) {
+                            gameOver(false); // Game over due to lives
+                        } else {
+                            // Restart sequence if wrong guess, but with current numbers still shown
+                            gameState.playerSequence = [];
+                            gameState.canClick = false;
+                            gameState.showingSequence = true; // Set to true to re-show sequence
+                            messageEl.textContent = `Try again! Watch carefully...`;
+                            clearInterval(gameState.timerInterval); // Pause timer again for re-showing sequence
+                            gameState.timerInterval = null;
+
+                            // **CHANGE STARTS HERE**
+                            // Remove 'hidden-number' from ALL tiles to unblur them for hinting
+                            // And add 'disabled' class to prevent clicks during hinting
+                            gameState.tiles.forEach(tile => {
+                                tile.element.classList.remove('hidden-number'); // Unblur all numbers for re-hinting
+                                tile.element.classList.add('disabled');        // Disable clicks during hinting
+                                tile.element.tabIndex = -1;
+                            });
+                            // **CHANGE ENDS HERE**
+
+                            const timeoutRetry = setTimeout(() => {
+                                if (gameState.isPlaying) {
+                                    showSequence(); // Re-show the sequence
+                                }
+                            }, 1500);
+                            gameTimeouts.push(timeoutRetry);
+                        }
+                    }
                 }
             }
 
@@ -743,27 +819,21 @@
                 updateDisplays();
                 messageEl.textContent = 'Perfect! Preparing next level...';
 
-                // Show all numbers briefly as a reward
                 gameState.tiles.forEach(tile => {
                     tile.element.classList.remove('hidden-number');
                     tile.element.classList.add('disabled');
-                    tile.element.tabIndex = -1; // Ensure non-focusable during transition
+                    tile.element.tabIndex = -1;
                 });
 
-                // Proceed to next level after a delay
                 const timeout = setTimeout(() => {
                     if (gameState.isPlaying) {
-                        const newDifficulty = getCurrentDifficultySettings();
-                        if (newDifficulty.tiles !== gameState.tiles.length) {
-                            createTiles(newDifficulty.tiles);
-                        }
                         nextLevel();
                     }
                 }, 2000);
                 gameTimeouts.push(timeout);
             }
 
-            function gameOver() {
+            function gameOver(timedOut) {
                 clearAllTimeouts();
 
                 gameState.isPlaying = false;
@@ -775,16 +845,18 @@
                     gameState.timerInterval = null;
                 }
 
-                // Show all numbers at game over
                 gameState.tiles.forEach(tile => {
                     tile.element.classList.remove('hidden-number', 'disabled');
-                    tile.element.tabIndex = -1; // Make tiles non-focusable after game over
+                    tile.element.tabIndex = -1;
                 });
 
-                messageEl.textContent = `Game Over! Final Score: ${gameState.score}`;
+                if (timedOut) {
+                    messageEl.textContent = `Time's Up! Final Score: ${gameState.score}`;
+                } else {
+                    messageEl.textContent = `Game Over! Final Score: ${gameState.score}`;
+                }
                 updateDisplays();
 
-                // Handle high scores and next steps
                 if (gameState.score > 0) {
                     if (isHighScore(gameState.score)) {
                         let name = prompt('Congratulations! You made the high scores! Enter your name (max 10 chars):', 'Player');
@@ -793,13 +865,11 @@
                         }
                     }
 
-                    // Show high scores after any score > 0
                     const timeout = setTimeout(() => {
                         showHighScores();
                     }, 2000);
                     gameTimeouts.push(timeout);
                 } else {
-                    // No score, restart automatically
                     const timeout = setTimeout(() => {
                         startGame();
                     }, 3000);
@@ -810,9 +880,23 @@
             function updateDisplays() {
                 const difficulty = getCurrentDifficultySettings();
                 levelDisplay.textContent = gameState.currentLevel;
-                levelNameEl.textContent = difficulty.name;
-                sequenceDisplay.textContent = gameState.currentSequence.length;
+                if (gameState.currentLevel === 1) levelNameEl.textContent = difficultySettings[0].name;
+                else if (gameState.currentLevel >= 2 && gameState.currentLevel <= 7) levelNameEl.textContent = difficultySettings[1].name;
+                else if (gameState.currentLevel === 8) levelNameEl.textContent = difficultySettings[2].name;
+                else if (gameState.currentLevel >= 9) levelNameEl.textContent = difficultySettings[3].name;
+
                 scoreDisplay.textContent = gameState.score;
+                updateLivesDisplay();
+            }
+
+            function updateLivesDisplay() {
+                livesDisplay.innerHTML = '';
+                for (let i = 0; i < gameState.lives; i++) {
+                    const heart = document.createElement('span');
+                    heart.className = 'life-heart';
+                    heart.textContent = '❤️';
+                    livesDisplay.appendChild(heart);
+                }
             }
 
             function loadHighScores() {
@@ -821,7 +905,7 @@
                     gameState.highScores = storedScores ? JSON.parse(storedScores) : [];
                 } catch (e) {
                     console.error("Error loading high scores from localStorage:", e);
-                    gameState.highScores = []; // Fallback to empty if there's an issue
+                    gameState.highScores = [];
                 }
                 updateHighScoresTable();
             }
@@ -862,7 +946,6 @@
             }
 
             function isHighScore(score) {
-                // Check if there are less than 10 scores OR if the current score is higher than the lowest high score
                 return gameState.highScores.length < 10 ||
                        (gameState.highScores.length > 0 && score > Math.min(...gameState.highScores.map(s => s.score)));
             }
@@ -872,15 +955,15 @@
 
                 gameState.highScores.push({ name: name || 'Player', score: score });
                 gameState.highScores.sort((a, b) => b.score - a.score);
-                gameState.highScores = gameState.highScores.slice(0, 10); // Keep only top 10
-                saveHighScores(); // Save to localStorage
+                gameState.highScores = gameState.highScores.slice(0, 10);
+                saveHighScores();
                 updateHighScoresTable();
             }
 
             function showHighScores() {
                 gameArea.style.display = 'none';
                 dashboard.style.display = 'block';
-                newGameBtn.focus(); // Focus the new game button for keyboard users
+                newGameBtn.focus();
             }
 
             function hideHighScores() {
