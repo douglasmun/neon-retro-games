@@ -1,0 +1,864 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Neon Chimpanzee</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&display=swap');
+        :root {
+            --neon-pink: #ff2a6d;
+            --neon-blue: #05d9e8;
+            --neon-purple: #d300c5;
+            --neon-green: #00ff9d;
+            --neon-yellow: #f9f002;
+            --dark-bg: #0d0221;
+            --darker-bg: #050110;
+        }
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: 'Orbitron', sans-serif;
+            background-color: var(--dark-bg);
+            color: var(--neon-blue);
+            overflow-x: hidden;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            background-image:
+                radial-gradient(circle at 10% 20%, rgba(5, 217, 232, 0.1) 0%, transparent 20%),
+                radial-gradient(circle at 90% 80%, rgba(255, 42, 109, 0.1) 0%, transparent 20%);
+            touch-action: manipulation;
+            -webkit-user-select: none;
+            -moz-user-select: none;
+            -ms-user-select: none;
+            user-select: none;
+        }
+        .container {
+            width: 100%;
+            max-width: 350px;
+            padding: 10px;
+            box-sizing: border-box;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        h1 {
+            color: var(--neon-pink);
+            text-shadow: 0 0 10px var(--neon-pink), 0 0 20px var(--neon-pink);
+            margin-bottom: 10px;
+            font-size: 1.6rem;
+            text-align: center;
+        }
+        .subtitle {
+            color: var(--neon-green);
+            text-shadow: 0 0 5px var(--neon-green);
+            margin-bottom: 10px;
+            text-align: center;
+            font-size: 0.8rem;
+        }
+        .timer-container {
+            width: 100%;
+            height: 20px;
+            background-color: rgba(5, 217, 232, 0.1);
+            border: 1px solid var(--neon-blue);
+            border-radius: 5px;
+            margin-bottom: 8px;
+            overflow: hidden;
+            position: relative;
+        }
+        .timer-bar {
+            height: 100%;
+            width: 100%;
+            background: linear-gradient(90deg, var(--neon-pink), var(--neon-yellow));
+            transition: width 0.1s linear;
+        }
+        .timer-text {
+            position: absolute;
+            width: 100%;
+            text-align: center;
+            color: white;
+            font-size: 0.7rem;
+            font-weight: bold;
+            line-height: 20px;
+            pointer-events: none;
+        }
+        .game-area {
+            width: 100%;
+            height: 300px; /* Full height used */
+            position: relative;
+            margin-bottom: 10px;
+            border: 2px solid var(--neon-purple);
+            box-shadow: 0 0 15px var(--neon-purple);
+            border-radius: 8px;
+            overflow: hidden;
+            background-color: rgba(13, 2, 33, 0.7);
+        }
+        .tile {
+            position: absolute;
+            width: 48px;
+            height: 48px;
+            min-width: 44px;
+            min-height: 44px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            font-size: 1rem;
+            cursor: pointer;
+            transition: all 0.2s;
+            user-select: none;
+            -webkit-user-select: none;
+            -moz-user-select: none;
+            -ms-user-select: none;
+            -webkit-tap-highlight-color: transparent;
+            pointer-events: auto;
+            color: #ffffff;
+            text-shadow: 0 0 5px rgba(0,0,0,0.5);
+            touch-action: manipulation;
+            z-index: 10;
+        }
+        .tile:before {
+            content: '';
+            position: absolute;
+            top: -8px;
+            left: -8px;
+            right: -8px;
+            bottom: -8px;
+            border-radius: 50%;
+            z-index: -1;
+            box-shadow: inset 0 0 10px rgba(0,0,0,0.3);
+        }
+        .tile.active {
+            transform: scale(1.2);
+            box-shadow: 0 0 20px currentColor, 0 0 40px currentColor;
+            z-index: 20;
+        }
+        .tile.hidden-number {
+            color: transparent !important;
+        }
+        .tile.disabled {
+            pointer-events: none;
+            opacity: 0.7;
+        }
+        .game-info {
+            display: flex;
+            justify-content: space-between;
+            width: 100%;
+            margin-bottom: 10px;
+            padding: 6px;
+            border: 1px solid var(--neon-purple);
+            border-radius: 5px;
+            background-color: rgba(211, 0, 197, 0.1);
+            font-size: 0.8rem;
+        }
+        .info-item {
+            text-align: center;
+            flex: 1;
+        }
+        .info-label {
+            color: var(--neon-yellow);
+            margin-bottom: 2px;
+            font-size: 0.7rem;
+            text-shadow: 0 0 3px rgba(249, 240, 2, 0.5);
+        }
+        .info-value {
+            color: white;
+            font-weight: bold;
+            font-size: 0.9rem;
+        }
+        .message {
+            color: var(--neon-yellow);
+            text-align: center;
+            min-height: 18px;
+            margin-bottom: 10px;
+            font-size: 0.9rem;
+            text-shadow: 0 0 5px var(--neon-yellow);
+            padding: 0 8px;
+            aria-live: polite;
+        }
+        .dashboard {
+            width: 100%;
+            height: 240px;
+            margin-bottom: 10px;
+            border: 1px solid var(--neon-blue);
+            border-radius: 8px;
+            padding: 8px;
+            background-color: rgba(5, 217, 232, 0.1);
+            display: none;
+            overflow-y: auto;
+        }
+        .dashboard-title {
+            color: var(--neon-blue);
+            text-align: center;
+            margin-bottom: 8px;
+            font-size: 1.1rem;
+            text-shadow: 0 0 5px var(--neon-blue);
+        }
+        .high-scores {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.8rem;
+        }
+        .high-scores th {
+            color: var(--neon-pink);
+            padding: 4px;
+            text-align: left;
+            border-bottom: 1px solid var(--neon-pink);
+            font-size: 0.7rem;
+        }
+        .high-scores td {
+            padding: 4px;
+            border-bottom: 1px solid rgba(255, 42, 109, 0.3);
+        }
+        .high-scores tr:nth-child(even) {
+            background-color: rgba(255, 42, 109, 0.05);
+        }
+        .level-name {
+            color: var(--neon-green);
+            text-shadow: 0 0 5px var(--neon-green);
+            font-size: 0.7rem;
+            margin-top: 3px;
+        }
+        .game-over-button {
+            background-color: transparent;
+            color: var(--neon-pink);
+            border: 2px solid var(--neon-pink);
+            padding: 8px 16px;
+            font-family: 'Orbitron', sans-serif;
+            font-size: 0.9rem;
+            cursor: pointer;
+            transition: all 0.3s;
+            border-radius: 5px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            box-shadow: 0 0 8px var(--neon-pink);
+            -webkit-tap-highlight-color: transparent;
+            margin-top: 10px;
+            min-height: 44px;
+            min-width: 44px;
+        }
+        .game-over-button:hover {
+            background-color: var(--neon-pink);
+            color: var(--dark-bg);
+            box-shadow: 0 0 15px var(--neon-pink);
+        }
+        .lives-container {
+            display: flex;
+            justify-content: center;
+            gap: 5px;
+            margin-top: 5px;
+        }
+        .life-heart {
+            color: var(--neon-pink);
+            font-size: 1.2rem;
+            text-shadow: 0 0 5px var(--neon-pink);
+        }
+        /* Mobile optimizations */
+        @media (max-width: 480px) {
+            .tile {
+                width: 52px;
+                height: 52px;
+                font-size: 1.1rem;
+            }
+            .tile:before {
+                top: -10px;
+                left: -10px;
+                right: -10px;
+                bottom: -10px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Neon Chimpanzee</h1>
+        <p class="subtitle">Can you match a chimpanzee's memory skills?</p>
+        <div class="game-info">
+            <div class="info-item">
+                <div class="info-label">Level</div>
+                <div class="info-value" id="levelDisplay">1</div>
+                <div class="level-name" id="levelName">Human</div>
+            </div>
+            <div class="info-item">
+                <div class="info-label">Lives</div>
+                <div class="lives-container" id="livesDisplay">
+                    <span class="life-heart">❤️</span>
+                    <span class="life-heart">❤️</span>
+                    <span class="life-heart">❤️</span>
+                </div>
+            </div>
+            <div class="info-item">
+                <div class="info-label">Score</div>
+                <div class="info-value" id="scoreDisplay">0</div>
+            </div>
+        </div>
+        <div class="timer-container">
+            <div class="timer-bar" id="timerBar"></div>
+            <div class="timer-text" id="timerText">30.0s</div>
+        </div>
+        <div class="message" id="message" aria-live="polite">Get ready to start...</div>
+        <div class="game-area" id="gameArea"></div>
+        <div class="dashboard" id="dashboard">
+            <div class="dashboard-title">HIGH SCORES</div>
+            <table class="high-scores">
+                <thead>
+                    <tr>
+                        <th>Rank</th>
+                        <th>Name</th>
+                        <th>Score</th>
+                    </tr>
+                </thead>
+                <tbody id="highScoresTable">
+                </tbody>
+            </table>
+            <button class="game-over-button" id="newGameBtn">New Game</button>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            // Game elements
+            const gameArea = document.getElementById('gameArea');
+            const messageEl = document.getElementById('message');
+            const levelDisplay = document.getElementById('levelDisplay');
+            const levelNameEl = document.getElementById('levelName');
+            const scoreDisplay = document.getElementById('scoreDisplay');
+            const livesDisplay = document.getElementById('livesDisplay');
+            const highScoresTable = document.getElementById('highScoresTable');
+            const dashboard = document.getElementById('dashboard');
+            const timerBar = document.getElementById('timerBar');
+            const timerText = document.getElementById('timerText');
+            const newGameBtn = document.getElementById('newGameBtn');
+
+            // Game state
+            let gameState = {
+                isPlaying: false,
+                currentLevel: 1,
+                currentSequence: [],
+                playerSequence: [],
+                score: 0,
+                lives: 3,
+                tiles: [],
+                highScores: [],
+                timerInterval: null,
+                timeLeft: 30,
+                canClick: false,
+                showingSequence: false,
+                gameInitialized: false
+            };
+
+            // Store timeouts for cleanup
+            let gameTimeouts = [];
+
+            // Difficulty progression
+            const difficultySettings = [
+                { name: 'Human', displayTime: 2000, numTiles: 4, scoreMultiplier: 1, timePerLevel: 30 },
+                { name: 'Smart', displayTime: 1500, scoreMultiplier: 2, timePerLevel: 25 },
+                { name: 'Genius', displayTime: 1000, scoreMultiplier: 3, timePerLevel: 20 },
+                { name: 'Chimp', displayTime: 650, scoreMultiplier: 5, timePerLevel: 15 }
+            ];
+
+            // Initialize the game
+            initGame();
+
+            function initGame() {
+                if (gameState.gameInitialized) return;
+                gameState.gameInitialized = true;
+                loadHighScores();
+                newGameBtn.addEventListener('click', startNewGame);
+                const timeout = setTimeout(() => {
+                    startGame();
+                }, 2000);
+                gameTimeouts.push(timeout);
+            }
+
+            function clearAllTimeouts() {
+                gameTimeouts.forEach(timeout => clearTimeout(timeout));
+                gameTimeouts = [];
+                if (gameState.timerInterval) {
+                    clearInterval(gameState.timerInterval);
+                    gameState.timerInterval = null;
+                }
+            }
+
+            function startNewGame() {
+                clearAllTimeouts();
+                hideHighScores();
+                startGame();
+            }
+
+            function getCurrentDifficultySettings() {
+                if (gameState.currentLevel === 1) return difficultySettings[0];
+                if (gameState.currentLevel >= 9) return difficultySettings[3];
+                if (gameState.currentLevel === 8) return difficultySettings[2];
+                if (gameState.currentLevel >= 2) return difficultySettings[1];
+                return difficultySettings[0];
+            }
+
+            function createTiles(numbers) {
+                gameState.tiles = [];
+                gameArea.innerHTML = '';
+                const gameWidth = gameArea.clientWidth;
+                const gameHeight = gameArea.clientHeight;
+                const tileSize = window.innerWidth <= 480 ? 52 : 48;
+                const margin = 8; // Small margin to maximize usable space
+                const spacing = tileSize + 14; // Safe spacing to prevent overlap
+
+                if (gameWidth <= 0 || gameHeight <= 0) {
+                    requestAnimationFrame(() => createTiles(numbers));
+                    return;
+                }
+
+                // Generate positions using a clean grid layout
+                const positions = generatePositions(numbers.length, gameWidth, gameHeight, tileSize, margin, spacing);
+
+                numbers.forEach((num, i) => {
+                    const tile = document.createElement('div');
+                    tile.className = 'tile';
+                    tile.textContent = num.toString();
+                    tile.style.left = `${positions[i].x}px`;
+                    tile.style.top = `${positions[i].y}px`;
+                    tile.tabIndex = 0;
+                    tile.setAttribute('role', 'button');
+                    tile.setAttribute('aria-label', `Number ${num}`);
+                    tile.dataset.number = num.toString();
+
+                    const colors = [
+                        { color: 'var(--neon-pink)', bg: 'rgba(255, 42, 109, 0.6)' },
+                        { color: 'var(--neon-blue)', bg: 'rgba(5, 217, 232, 0.6)' },
+                        { color: 'var(--neon-purple)', bg: 'rgba(211, 0, 197, 0.6)' },
+                        { color: 'var(--neon-green)', bg: 'rgba(0, 255, 157, 0.6)' },
+                        { color: 'var(--neon-yellow)', bg: 'rgba(249, 240, 2, 0.6)' }
+                    ];
+                    const colorInfo = colors[i % colors.length];
+                    tile.style.border = `2px solid ${colorInfo.color}`;
+                    tile.style.boxShadow = `0 0 12px ${colorInfo.color}`;
+                    tile.style.backgroundColor = colorInfo.bg;
+
+                    gameState.tiles.push({
+                        element: tile,
+                        number: num,
+                        position: positions[i]
+                    });
+
+                    // Touch handling for mobile
+                    if ('ontouchstart' in window) {
+                        tile.addEventListener('touchstart', function(e) {
+                            e.preventDefault();
+                            if (!gameState.isPlaying || !gameState.canClick || gameState.showingSequence) return;
+                            handleTileInput(this, parseInt(this.dataset.number));
+                        }, { passive: false });
+                    } else {
+                        tile.addEventListener('click', function(e) {
+                            if (!gameState.isPlaying || !gameState.canClick || gameState.showingSequence) return;
+                            handleTileInput(this, parseInt(this.dataset.number));
+                        });
+                    }
+
+                    tile.addEventListener('keydown', (e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            if (!gameState.isPlaying || !gameState.canClick || gameState.showingSequence) return;
+                            handleTileInput(tile, parseInt(tile.dataset.number));
+                        }
+                    });
+
+                    gameArea.appendChild(tile);
+                });
+            }
+
+            function generatePositions(count, gameWidth, gameHeight, tileSize, margin, spacing) {
+                const positions = [];
+                const cols = Math.floor((gameWidth - 2 * margin) / spacing);
+                const rows = Math.floor((gameHeight - 2 * margin) / spacing);
+
+                // Create a full grid with random offset within each cell
+                for (let row = 0; row < rows; row++) {
+                    for (let col = 0; col < cols; col++) {
+                        const baseX = margin + col * spacing;
+                        const baseY = margin + row * spacing;
+                        const offsetX = Math.random() * (spacing - tileSize);
+                        const offsetY = Math.random() * (spacing - tileSize);
+                        const x = baseX + offsetX;
+                        const y = baseY + offsetY;
+                        positions.push({ x, y });
+                    }
+                }
+
+                // Shuffle array
+                for (let i = positions.length - 1; i > 0; i--) {
+                    const j = Math.floor(Math.random() * (i + 1));
+                    [positions[i], positions[j]] = [positions[j], positions[i]];
+                }
+
+                // Return only as many as needed
+                return positions.slice(0, count);
+            }
+
+            function handleTileInput(element, clickedNumber) {
+                const expectedNumber = gameState.currentSequence[gameState.playerSequence.length];
+                if (clickedNumber === expectedNumber) {
+                    gameState.playerSequence.push(clickedNumber);
+                    element.classList.remove('hidden-number');
+                    element.classList.add('active');
+                    element.tabIndex = -1;
+
+                    const timeout = setTimeout(() => {
+                        if (gameState.isPlaying) element.classList.remove('active');
+                    }, 400);
+                    gameTimeouts.push(timeout);
+
+                    if (gameState.playerSequence.length === gameState.currentSequence.length) {
+                        levelComplete();
+                    } else {
+                        const remaining = gameState.currentSequence.length - gameState.playerSequence.length;
+                        messageEl.textContent = `Good! ${remaining} more number${remaining > 1 ? 's' : ''} to go...`;
+                    }
+                } else {
+                    gameState.lives--;
+                    updateLivesDisplay();
+                    messageEl.textContent = `Wrong! Lives left: ${gameState.lives}`;
+                    element.classList.add('active');
+                    const timeout = setTimeout(() => {
+                        if (gameState.isPlaying) element.classList.remove('active');
+                    }, 500);
+                    gameTimeouts.push(timeout);
+
+                    if (gameState.lives <= 0) {
+                        gameOver(false);
+                    } else {
+                        gameState.playerSequence = [];
+                        gameState.canClick = false;
+                        gameState.showingSequence = true;
+                        messageEl.textContent = `Try again! Watch carefully...`;
+                        clearInterval(gameState.timerInterval);
+                        gameState.timerInterval = null;
+
+                        gameState.tiles.forEach(tile => {
+                            tile.element.classList.remove('hidden-number');
+                            tile.element.classList.add('disabled');
+                            tile.element.tabIndex = -1;
+                        });
+
+                        const timeoutRetry = setTimeout(() => {
+                            if (gameState.isPlaying) showSequence();
+                        }, 1500);
+                        gameTimeouts.push(timeoutRetry);
+                    }
+                }
+            }
+
+            function startGame() {
+                clearAllTimeouts();
+                gameState.isPlaying = true;
+                gameState.currentLevel = 1;
+                gameState.score = 0;
+                gameState.lives = 3;
+                gameState.currentSequence = [];
+                gameState.playerSequence = [];
+                gameState.canClick = false;
+                gameState.showingSequence = false;
+                updateDisplays();
+                messageEl.textContent = 'Get ready...';
+                const timeout = setTimeout(() => {
+                    if (gameState.isPlaying) nextLevel();
+                }, 1500);
+                gameTimeouts.push(timeout);
+            }
+
+            function startTimer() {
+                if (gameState.timerInterval) clearInterval(gameState.timerInterval);
+                const difficulty = getCurrentDifficultySettings();
+                gameState.timeLeft = difficulty.timePerLevel;
+                updateTimerDisplay();
+                gameState.timerInterval = setInterval(() => {
+                    if (!gameState.isPlaying || gameState.showingSequence) return;
+                    gameState.timeLeft -= 0.1;
+                    updateTimerDisplay();
+                    if (gameState.timeLeft <= 0) {
+                        clearInterval(gameState.timerInterval);
+                        gameState.timerInterval = null;
+                        gameOver(true);
+                    }
+                }, 100);
+            }
+
+            function updateTimerDisplay() {
+                const difficulty = getCurrentDifficultySettings();
+                const percentage = Math.max(0, (gameState.timeLeft / difficulty.timePerLevel) * 100);
+                timerBar.style.width = `${percentage}%`;
+                timerText.textContent = `${Math.max(0, gameState.timeLeft).toFixed(1)}s`;
+
+                if (gameState.timeLeft < 5) {
+                    timerBar.style.background = 'linear-gradient(90deg, #ff0000, #ff4444)';
+                } else if (gameState.timeLeft < 10) {
+                    timerBar.style.background = 'linear-gradient(90deg, var(--neon-yellow), var(--neon-pink))';
+                } else {
+                    timerBar.style.background = 'linear-gradient(90deg, var(--neon-pink), var(--neon-yellow))';
+                }
+            }
+
+            function nextLevel() {
+                if (!gameState.isPlaying) return;
+                gameState.playerSequence = [];
+                gameState.canClick = false;
+                gameState.showingSequence = true;
+                clearInterval(gameState.timerInterval);
+                gameState.timerInterval = null;
+                generateSequence();
+                createTiles(gameState.currentSequence);
+                updateDisplays();
+                messageEl.textContent = `Level ${gameState.currentLevel} - Watch carefully!`;
+                gameState.tiles.forEach(tile => {
+                    tile.element.classList.add('disabled');
+                    tile.element.classList.remove('hidden-number');
+                    tile.element.tabIndex = -1;
+                });
+                const timeout = setTimeout(() => {
+                    if (gameState.isPlaying) showSequence();
+                }, 1000);
+                gameTimeouts.push(timeout);
+            }
+
+            function generateSequence() {
+                gameState.currentSequence = [];
+                let sequenceLength;
+                let randomCount = 0;
+
+                if (gameState.currentLevel === 1) {
+                    sequenceLength = 4;
+                    gameState.currentSequence = [1, 2, 3, 4];
+                } else if (gameState.currentLevel >= 2 && gameState.currentLevel <= 7) {
+                    sequenceLength = Math.min(4 + gameState.currentLevel, 10);
+                    for (let i = 1; i <= sequenceLength; i++) {
+                        gameState.currentSequence.push(i);
+                    }
+                } else if (gameState.currentLevel === 8) {
+                    sequenceLength = 10;
+                    randomCount = 1;
+                    let sequentialPartLength = sequenceLength - randomCount;
+                    for (let i = 1; i <= sequentialPartLength; i++) {
+                        gameState.currentSequence.push(i);
+                    }
+                    const availableNumbers = Array.from({ length: 99 }, (_, i) => i + 1)
+                        .filter(n => !gameState.currentSequence.includes(n));
+                    const randomIndex = Math.floor(Math.random() * availableNumbers.length);
+                    gameState.currentSequence.push(availableNumbers[randomIndex]);
+                    gameState.currentSequence.sort((a, b) => a - b);
+                } else if (gameState.currentLevel >= 9) {
+                    sequenceLength = 10;
+                    randomCount = Math.min(2 + (gameState.currentLevel - 9), sequenceLength - 1);
+                    randomCount = Math.max(2, randomCount);
+                    let sequentialPartLength = sequenceLength - randomCount;
+                    for (let i = 1; i <= sequentialPartLength; i++) {
+                        gameState.currentSequence.push(i);
+                    }
+                    let addedRandom = 0;
+                    let attempts = 0;
+                    while (addedRandom < randomCount && attempts < 100) {
+                        const randomNumber = Math.floor(Math.random() * 99) + 1;
+                        if (!gameState.currentSequence.includes(randomNumber)) {
+                            gameState.currentSequence.push(randomNumber);
+                            addedRandom++;
+                        }
+                        attempts++;
+                    }
+                    gameState.currentSequence.sort((a, b) => a - b);
+                }
+
+                if (gameState.currentSequence.length === 0) {
+                    gameState.currentSequence = [1, 2, 3, 4];
+                }
+            }
+
+            function showSequence() {
+                if (!gameState.isPlaying || !gameState.showingSequence) return;
+                const difficulty = getCurrentDifficultySettings();
+                let index = 0;
+                function showNextNumber() {
+                    if (index >= gameState.currentSequence.length) {
+                        gameState.tiles.forEach(tile => {
+                            tile.element.classList.add('hidden-number');
+                            tile.element.classList.remove('disabled');
+                            tile.element.tabIndex = 0;
+                        });
+                        gameState.canClick = true;
+                        gameState.showingSequence = false;
+                        messageEl.textContent = `Your turn! Click the numbers in order.`;
+                        startTimer();
+                        return;
+                    }
+                    const numberToShow = gameState.currentSequence[index];
+                    const tile = gameState.tiles.find(t => t.number === numberToShow);
+                    if (tile) {
+                        tile.element.classList.add('active');
+                        messageEl.textContent = `Number ${numberToShow}`;
+                        const timeout1 = setTimeout(() => {
+                            if (gameState.isPlaying) {
+                                tile.element.classList.remove('active');
+                                const timeout2 = setTimeout(() => {
+                                    if (gameState.isPlaying && gameState.showingSequence) showNextNumber();
+                                }, 300);
+                                gameTimeouts.push(timeout2);
+                            }
+                        }, difficulty.displayTime);
+                        gameTimeouts.push(timeout1);
+                    }
+                    index++;
+                }
+                showNextNumber();
+            }
+
+            function levelComplete() {
+                if (!gameState.isPlaying) return;
+                const difficulty = getCurrentDifficultySettings();
+                gameState.score += gameState.currentSequence.length * difficulty.scoreMultiplier;
+                gameState.currentLevel++;
+                gameState.canClick = false;
+                updateDisplays();
+                messageEl.textContent = 'Perfect! Preparing next level...';
+                gameState.tiles.forEach(tile => {
+                    tile.element.classList.remove('hidden-number');
+                    tile.element.classList.add('disabled');
+                    tile.element.tabIndex = -1;
+                });
+                const timeout = setTimeout(() => {
+                    if (gameState.isPlaying) nextLevel();
+                }, 2000);
+                gameTimeouts.push(timeout);
+            }
+
+            function gameOver(timedOut) {
+                clearAllTimeouts();
+                gameState.isPlaying = false;
+                gameState.canClick = false;
+                gameState.showingSequence = false;
+                if (gameState.timerInterval) {
+                    clearInterval(gameState.timerInterval);
+                    gameState.timerInterval = null;
+                }
+                gameState.tiles.forEach(tile => {
+                    tile.element.classList.remove('hidden-number', 'disabled');
+                    tile.element.tabIndex = -1;
+                });
+                if (timedOut) {
+                    messageEl.textContent = `Time's Up! Final Score: ${gameState.score}`;
+                } else {
+                    messageEl.textContent = `Game Over! Final Score: ${gameState.score}`;
+                }
+                updateDisplays();
+                if (gameState.score > 0) {
+                    if (isHighScore(gameState.score)) {
+                        let name = prompt('Congratulations! You made the high scores! Enter your name (max 10 chars):', 'Player');
+                        if (name !== null && name.trim() !== '') {
+                            addHighScore(name.substring(0, 10).trim(), gameState.score);
+                        }
+                    }
+                    const timeout = setTimeout(() => {
+                        showHighScores();
+                    }, 2000);
+                    gameTimeouts.push(timeout);
+                } else {
+                    const timeout = setTimeout(() => {
+                        startGame();
+                    }, 3000);
+                    gameTimeouts.push(timeout);
+                }
+            }
+
+            function updateDisplays() {
+                const difficulty = getCurrentDifficultySettings();
+                levelDisplay.textContent = gameState.currentLevel;
+                if (gameState.currentLevel === 1) levelNameEl.textContent = difficultySettings[0].name;
+                else if (gameState.currentLevel >= 2 && gameState.currentLevel <= 7) levelNameEl.textContent = difficultySettings[1].name;
+                else if (gameState.currentLevel === 8) levelNameEl.textContent = difficultySettings[2].name;
+                else if (gameState.currentLevel >= 9) levelNameEl.textContent = difficultySettings[3].name;
+                scoreDisplay.textContent = gameState.score;
+                updateLivesDisplay();
+            }
+
+            function updateLivesDisplay() {
+                livesDisplay.innerHTML = '';
+                for (let i = 0; i < gameState.lives; i++) {
+                    const heart = document.createElement('span');
+                    heart.className = 'life-heart';
+                    heart.textContent = '❤️';
+                    livesDisplay.appendChild(heart);
+                }
+            }
+
+            function loadHighScores() {
+                try {
+                    const storedScores = localStorage.getItem('neonChimpHighScores');
+                    gameState.highScores = storedScores ? JSON.parse(storedScores) : [];
+                } catch (e) {
+                    console.error("Error loading high scores from localStorage:", e);
+                    gameState.highScores = [];
+                }
+                updateHighScoresTable();
+            }
+
+            function saveHighScores() {
+                try {
+                    localStorage.setItem('neonChimpHighScores', JSON.stringify(gameState.highScores));
+                } catch (e) {
+                    console.error("Error saving high scores to localStorage:", e);
+                }
+            }
+
+            function updateHighScoresTable() {
+                highScoresTable.innerHTML = '';
+                if (gameState.highScores.length === 0) {
+                    const row = document.createElement('tr');
+                    row.innerHTML = `<td colspan="3" style="text-align: center; color: var(--neon-yellow);">No scores yet</td>`;
+                    highScoresTable.appendChild(row);
+                    return;
+                }
+                gameState.highScores.sort((a, b) => b.score - a.score).slice(0, 10).forEach((score, index) => {
+                    const row = document.createElement('tr');
+                    row.innerHTML = `
+                        <td>${index + 1}</td>
+                        <td>${escapeHtml(score.name)}</td>
+                        <td>${score.score}</td>
+                    `;
+                    highScoresTable.appendChild(row);
+                });
+            }
+
+            function escapeHtml(text) {
+                const div = document.createElement('div');
+                div.textContent = text;
+                return div.innerHTML;
+            }
+
+            function isHighScore(score) {
+                return gameState.highScores.length < 10 ||
+                       (gameState.highScores.length > 0 && score > Math.min(...gameState.highScores.map(s => s.score)));
+            }
+
+            function addHighScore(name, score) {
+                if (!name || score <= 0) return;
+                gameState.highScores.push({ name: name || 'Player', score: score });
+                gameState.highScores.sort((a, b) => b.score - a.score);
+                gameState.highScores = gameState.highScores.slice(0, 10);
+                saveHighScores();
+                updateHighScoresTable();
+            }
+
+            function showHighScores() {
+                gameArea.style.display = 'none';
+                dashboard.style.display = 'block';
+                newGameBtn.focus();
+            }
+
+            function hideHighScores() {
+                gameArea.style.display = 'block';
+                dashboard.style.display = 'none';
+            }
+        });
+    </script>
+</body>
+</html>
